@@ -1,12 +1,15 @@
 
 
 
+
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Interactive Pixel Painter & Logo</title>
+  <title>Interactive Pixel Painter</title>
+
   <style>
     * {
       box-sizing: border-box;
@@ -45,18 +48,20 @@
       position: absolute;
       top: 0;
       left: 0;
-      width: 72px;
-      height: 72px;
+      width: 220px;
+      height: 110px;
       object-fit: contain;
       z-index: 5;
-      pointer-events: none;
+      pointer-events: auto;
+      cursor: pointer;
       will-change: transform, filter;
       transform: translate3d(20px, 20px, 0);
       transition: filter 0.18s ease;
     }
 
     .character.popped {
-      filter: drop-shadow(0 0 16px rgba(176, 152, 255, 0.95)) brightness(1.2);
+      filter: drop-shadow(0 0 16px rgba(176, 152, 255, 0.95))
+              brightness(1.2);
     }
 
     .status {
@@ -73,31 +78,43 @@
     }
   </style>
 </head>
+
 <body>
 
-
+  <div class="status" id="status">
+    Move to light pixels · Hold &amp; drag to paint · Click to hop &amp; burst
+  </div>
 
   <div class="strip" id="strip">
     <canvas id="canvas"></canvas>
 
-    <img class="character" id="character" src="chemmy_t_logo.png" alt="Chemmy T Logo" />
+    <img
+      class="character"
+      id="character"
+      src="images/pixel-car.png"
+      alt="Yellow Lamborghini"
+      draggable="false"
+    />
   </div>
 
   <script>
- 
+    const strip = document.getElementById("strip");
     const canvas = document.getElementById("canvas");
     const ctx = canvas.getContext("2d");
     const character = document.getElementById("character");
     const statusText = document.getElementById("status");
 
-    const charSize = 72;
+    const charWidth = 220;
+    const charHeight = 110;
+
     const cellSize = 28;
+
     const palette = [
-      "rgba(244, 155, 226, 0.92)", // pink
-      "rgba(176, 152, 255, 0.92)", // purple
-      "rgba(34, 197, 94, 0.92)",   // green
-      "rgba(125, 211, 252, 0.92)", // cyan
-      "rgba(251, 191, 146, 0.92)"  // peach
+      "rgba(244, 155, 226, 0.92)",
+      "rgba(176, 152, 255, 0.92)",
+      "rgba(34, 197, 94, 0.92)",
+      "rgba(125, 211, 252, 0.92)",
+      "rgba(251, 191, 146, 0.92)"
     ];
 
     let width = 0;
@@ -106,27 +123,32 @@
 
     let mouseX = -999;
     let mouseY = -999;
+
     let hasPointer = false;
     let isPainting = false;
 
     let charX = 20;
     let charY = 20;
+
     let targetX = 20;
     let targetY = 20;
+
     let hopY = 0;
     let hopVel = 0;
+
     let popTimer = null;
 
     function setupCanvas() {
       const rect = strip.getBoundingClientRect();
+
       width = Math.max(300, Math.floor(rect.width));
       height = Math.max(200, Math.floor(rect.height));
 
       canvas.width = width;
       canvas.height = height;
 
-      const defaultX = Math.max(12, width - charSize - 24);
-      const defaultY = Math.max(12, height - charSize - 24);
+      const defaultX = Math.max(12, width - charWidth - 24);
+      const defaultY = Math.max(12, height - charHeight - 24);
 
       if (!hasPointer) {
         charX = defaultX;
@@ -137,12 +159,17 @@
 
       const cols = Math.ceil(width / cellSize);
       const rows = Math.ceil(height / cellSize);
+
       grid = [];
 
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
-          const shade = ((r * 5 + c * 9) % 4 === 0) ? "#161922" : "#0c0e14";
+          const shade = ((r * 5 + c * 9) % 4 === 0)
+            ? "#161922"
+            : "#0c0e14";
+
           const color = palette[(r + c) % palette.length];
+
           grid.push({
             x: c * cellSize,
             y: r * cellSize,
@@ -160,8 +187,10 @@
     function lightPixels(px, py, radius, decay = 0.04) {
       for (let i = 0; i < grid.length; i++) {
         const cell = grid[i];
+
         const cx = cell.x + cell.w / 2;
         const cy = cell.y + cell.h / 2;
+
         const dist = Math.hypot(cx - px, cy - py);
 
         if (dist < radius) {
@@ -173,97 +202,176 @@
 
     function updatePointer(clientX, clientY) {
       const rect = strip.getBoundingClientRect();
+
       mouseX = clientX - rect.left;
       mouseY = clientY - rect.top;
+
       hasPointer = true;
 
-      targetX = Math.max(6, Math.min(width - charSize - 6, mouseX - charSize / 2));
-      targetY = Math.max(6, Math.min(height - charSize - 6, mouseY - charSize / 2));
+      targetX = Math.max(
+        6,
+        Math.min(width - charWidth - 6, mouseX - charWidth / 2)
+      );
 
-      // Painted strokes linger longer than normal hover trails
-      lightPixels(mouseX, mouseY, isPainting ? 95 : 120, isPainting ? 0.012 : 0.04);
-      statusText.textContent = isPainting ? "Painting lingering pixels..." : "Pixels active & logo tracking cursor";
+      targetY = Math.max(
+        6,
+        Math.min(height - charHeight - 6, mouseY - charHeight / 2)
+      );
+
+      lightPixels(
+        mouseX,
+        mouseY,
+        isPainting ? 95 : 120,
+        isPainting ? 0.012 : 0.04
+      );
+
+      statusText.textContent = isPainting
+        ? "Painting lingering pixels..."
+        : "Pixels active & car tracking cursor";
     }
 
+    // Bouncing animation and glow
+    function triggerBounce() {
+      // Reset the current bounce so repeated clicks work
+      hopY = 0;
+      hopVel = -12;
+
+      character.classList.add("popped");
+
+      clearTimeout(popTimer);
+
+      popTimer = setTimeout(() => {
+        character.classList.remove("popped");
+      }, 450);
+    }
+
+    // Mouse movement
     window.addEventListener("mousemove", (e) => {
       updatePointer(e.clientX, e.clientY);
     });
 
+    // Clicking anywhere triggers the bounce
     window.addEventListener("mousedown", (e) => {
       isPainting = true;
+
       updatePointer(e.clientX, e.clientY);
+
       lightPixels(mouseX, mouseY, 170, 0.015);
 
-      // Hop + glowing pop on the logo
-      hopVel = -8.5;
-      character.classList.add("popped");
-      clearTimeout(popTimer);
-      popTimer = setTimeout(() => character.classList.remove("popped"), 260);
+      triggerBounce();
     });
 
+    // Clicking directly on the car also triggers the bounce
+    character.addEventListener("click", (e) => {
+      e.stopPropagation();
+      triggerBounce();
+    });
+
+    // Stop painting when mouse is released
     window.addEventListener("mouseup", () => {
       isPainting = false;
     });
 
+    // Stop painting when pointer leaves the page
     document.addEventListener("mouseleave", () => {
       mouseX = -999;
       mouseY = -999;
+
       hasPointer = false;
       isPainting = false;
-      targetX = Math.max(12, width - charSize - 24);
-      targetY = Math.max(12, height - charSize - 24);
-      statusText.textContent = "Move to light pixels · Hold & drag to paint · Click to hop & burst";
+
+      targetX = Math.max(12, width - charWidth - 24);
+      targetY = Math.max(12, height - charHeight - 24);
+
+      statusText.textContent =
+        "Move to light pixels · Hold & drag to paint · Click to hop & burst";
     });
 
+    // Image loading error
     character.addEventListener("error", () => {
-      statusText.textContent = "Could not load chemmy_t_logo.png — place it in the same folder as this HTML file.";
+      statusText.textContent =
+        "Could not load images/pixel-car.png — check the images folder.";
     });
 
     window.addEventListener("resize", setupCanvas);
 
+    // Main animation loop
     function loop(time) {
       ctx.clearRect(0, 0, width, height);
 
+      // Draw pixel grid
       for (let i = 0; i < grid.length; i++) {
         const cell = grid[i];
 
         ctx.fillStyle = cell.shade;
-        ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
+
+        ctx.fillRect(
+          cell.x,
+          cell.y,
+          cell.w,
+          cell.h
+        );
 
         if (cell.lit > 0.03) {
           ctx.globalAlpha = cell.lit;
           ctx.fillStyle = cell.color;
-          ctx.fillRect(cell.x, cell.y, cell.w, cell.h);
+
+          ctx.fillRect(
+            cell.x,
+            cell.y,
+            cell.w,
+            cell.h
+          );
+
           ctx.globalAlpha = 1;
-          cell.lit = Math.max(0, cell.lit - cell.fadeRate);
+
+          cell.lit = Math.max(
+            0,
+            cell.lit - cell.fadeRate
+          );
+
         } else {
           cell.fadeRate = 0.04;
         }
       }
 
+      // Smooth car movement
       const speed = hasPointer ? 0.28 : 0.1;
-      const idleBob = hasPointer ? 0 : Math.sin(time * 0.005) * 5;
+
+      const idleBob = hasPointer
+        ? 0
+        : Math.sin(time * 0.005) * 5;
 
       charX += (targetX - charX) * speed;
-      charY += ((targetY + idleBob) - charY) * speed;
 
-      // Hop spring/gravity
+      charY += (
+        (targetY + idleBob) - charY
+      ) * speed;
+
+      // Bounce physics
       hopY += hopVel;
-      hopVel += 0.65;
+      hopVel += 0.7;
+
       if (hopY >= 0) {
         hopY = 0;
         hopVel = 0;
       }
 
-      character.style.transform = `translate3d(${charX.toFixed(1)}px, ${(charY + hopY).toFixed(1)}px, 0)`;
+      // Apply position and bounce
+      character.style.transform =
+        `translate3d(${charX.toFixed(1)}px, ${(charY + hopY).toFixed(1)}px, 0)`;
 
       requestAnimationFrame(loop);
     }
 
+    // Start everything
     setupCanvas();
+
     requestAnimationFrame(loop);
   </script>
+
 </body>
 </html>
+
 
 
